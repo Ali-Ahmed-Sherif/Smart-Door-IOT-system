@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Door Dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface: #ffffff;
+    --ink: #191919;
+    --ink-2: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --ring: rgba(11,11,11,0.10);
+    --series-1: #257de0;
+    --series-1-hover: #1b64be;
+    --good: #0aac23;
+    --good-text: #006c10;
+    --critical: #dc3c3d;
+    --warn-bg: #fdecec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface: #191919;
+      --ink: #efefef;
+      --ink-2: #9c9c9c;
+      --grid: #303030;
+      --axis: #474747;
+      --ring: rgba(255,255,255,0.10);
+      --series-1: #338ced;
+      --series-1-hover: #6aabf1;
+      --good: #0aac23;
+      --good-text: #53c556;
+      --critical: #dc3c3d;
+      --warn-bg: #3a1a1a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--ink);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0; }
+  h2 { font-size: 15px; font-weight: 600; margin: 0 0 12px; }
+  .muted { color: var(--ink-2); font-size: 13px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px;
+    border-radius: 999px; font-size: 13px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--ring);
+    background: var(--surface);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .card { background: var(--surface); border-radius: 12px; box-shadow: 0 0 0 1px var(--ring); padding: 16px; }
+  .grid { display: grid; gap: 12px; }
+  .status-grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-bottom: 12px; }
+  .tile-label { font-size: 13px; color: var(--ink-2); }
+  .tile-value { font-size: 24px; font-weight: 600; margin-top: 2px; }
+  .tile-sub { font-size: 12px; color: var(--ink-2); }
+  .two-col { grid-template-columns: 1fr; }
+  @media (min-width: 820px) { .two-col { grid-template-columns: 1fr 1fr; } }
+  .chart-wrap { position: relative; }
+  .chart-wrap svg { display: block; width: 100%; }
+  .tooltip {
+    position: absolute; pointer-events: none; background: var(--surface); color: var(--ink);
+    box-shadow: 0 0 0 1px var(--ring), 0 4px 12px rgba(0,0,0,0.12); border-radius: 8px;
+    padding: 6px 10px; font-size: 13px; white-space: nowrap; display: none; z-index: 5;
+  }
+  .tooltip strong { display: block; font-size: 15px; }
+  .empty { color: var(--ink-2); font-size: 13px; padding: 40px 0; text-align: center; }
+  details { margin-top: 8px; }
+  summary { cursor: pointer; font-size: 13px; color: var(--ink-2); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--grid); }
+  th { color: var(--ink-2); font-weight: 600; position: sticky; top: 0; background: var(--surface); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .log-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  select { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--axis); background: var(--surface); color: var(--ink); }
+  .badge-denied { color: var(--critical); font-weight: 600; }
+  .banner { display: none; background: var(--warn-bg); color: var(--ink); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 14px; }
+  .section { margin-top: 12px; }
+  .denied-list { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  .denied-list li { padding: 6px 0; border-bottom: 1px solid var(--grid); display: flex; justify-content: space-between; gap: 8px; }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Smart Door</h1>
+      <div class="muted" id="updated">Loading…</div>
+    </div>
+    <span class="pill" id="online-pill"><span class="dot" id="online-dot"></span><span id="online-text">Checking…</span></span>
+  </header>
+
+  <div class="banner" id="banner">⚠ Can't reach the server. Retrying…</div>
+
+  <!-- Live status -->
+  <div class="grid status-grid">
+    <div class="card"><div class="tile-label">System</div><div class="tile-value" id="s-system">–</div><div class="tile-sub" id="s-system-sub">&nbsp;</div></div>
+    <div class="card"><div class="tile-label">Door</div><div class="tile-value" id="s-door">–</div><div class="tile-sub">&nbsp;</div></div>
+    <div class="card"><div class="tile-label">Wi-Fi signal</div><div class="tile-value" id="s-rssi">–</div><div class="tile-sub" id="s-rssi-sub">&nbsp;</div></div>
+    <div class="card"><div class="tile-label">ESP32 uptime</div><div class="tile-value" id="s-uptime">–</div><div class="tile-sub" id="s-seen">&nbsp;</div></div>
+    <div class="card"><div class="tile-label">Last event</div><div class="tile-value" id="s-last" style="font-size:18px">–</div><div class="tile-sub" id="s-last-sub">&nbsp;</div></div>
+  </div>
+
+  <!-- Today -->
+  <div class="grid status-grid">
+    <div class="card"><div class="tile-label">Door openings today</div><div class="tile-value" id="t-open">–</div></div>
+    <div class="card"><div class="tile-label">Unknown tag attempts today</div><div class="tile-value" id="t-denied">–</div></div>
+    <div class="card"><div class="tile-label">Lock / unlock today</div><div class="tile-value" id="t-toggles">–</div></div>
+    <div class="card"><div class="tile-label">All events today</div><div class="tile-value" id="t-total">–</div></div>
+  </div>
+
+  <!-- Charts -->
+  <div class="grid two-col section">
+    <div class="card">
+      <h2>Door openings per day <span class="muted">(last 7 days)</span></h2>
+      <div class="chart-wrap" id="chart-day"></div>
+      <details><summary>Show as table</summary><div id="table-day"></div></details>
+    </div>
+    <div class="card">
+      <h2>Busiest hours <span class="muted">(door openings, last 7 days)</span></h2>
+      <div class="chart-wrap" id="chart-hour"></div>
+      <details><summary>Show as table</summary><div id="table-hour"></div></details>
+    </div>
+  </div>
+
+  <!-- Security + log -->
+  <div class="grid two-col section">
+    <div class="card">
+      <h2>Unknown tag attempts <span class="muted">(last 7 days)</span></h2>
+      <ul class="denied-list" id="denied-list"></ul>
+    </div>
+    <div class="card">
+      <div class="log-head">
+        <h2 style="margin:0">Event log</h2>
+        <select id="log-filter" aria-label="Filter events">
+          <option value="">All events</option>
+          <option value="door_open">Door opened</option>
+          <option value="door_close">Door closed</option>
+          <option value="system_on">System ON</option>
+          <option value="system_off">System OFF</option>
+          <option value="tag_denied">Unknown tag</option>
+          <option value="boot">ESP32 restart</option>
+          <option value="wifi_reconnect">Wi-Fi reconnect</option>
+        </select>
+      </div>
+      <div class="scroll" style="max-height:460px;overflow-y:auto"><table><thead><tr><th>Time</th><th>Event</th><th>Details</th></tr></thead><tbody id="log-body"></tbody></table></div>
+    </div>
+  </div>
+</main>
+
+<script>
+const EVENT_NAMES = {
+  door_open: "Door opened", door_close: "Door closed",
+  system_on: "System ON", system_off: "System OFF",
+  tag_denied: "Unknown tag", boot: "ESP32 restart", wifi_reconnect: "Wi-Fi reconnect",
+};
+const $ = (id) => document.getElementById(id);
+const setText = (id, txt) => { $(id).textContent = txt; };
+
+function fmtTime(iso) {
+  const d = new Date(iso);
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+function fmtDateTime(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString([], { day: "2-digit", month: "short" }) + " " +
+         d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+function fmtAgo(seconds) {
+  if (seconds == null) return "";
+  if (seconds < 60) return seconds + " s ago";
+  if (seconds < 3600) return Math.floor(seconds / 60) + " min ago";
+  return Math.floor(seconds / 3600) + " h ago";
+}
+function fmtUptime(s) {
+  if (s == null) return "–";
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h > 0 ? `${h} h ${m} min` : `${m} min`;
+}
+function rssiWord(r) {
+  if (r == null) return "";
+  if (r > -60) return "Strong"; if (r > -70) return "Good"; if (r > -80) return "Weak"; return "Poor";
+}
+
+async function getJSON(url) {
+  const res = await fetch(url, { credentials: "same-origin", cache: "no-store" });
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+}
+
+/* ---------- Live status ---------- */
+async function loadStatus() {
+  const s = await getJSON("/api/status");
+  const d = s.device;
+
+  const dot = $("online-dot");
+  if (d.last_seen == null) {
+    dot.style.background = "var(--axis)"; setText("online-text", "ESP32 never seen");
+  } else if (d.online) {
+    dot.style.background = "var(--good)"; setText("online-text", "ESP32 online");
+  } else {
+    dot.style.background = "var(--critical)"; setText("online-text", "ESP32 offline");
+  }
+
+  setText("s-system", d.system == null ? "–" : (d.system === "ON" ? "🔓 ON" : "🔒 OFF"));
+  setText("s-system-sub", d.system === "ON" ? "Sensor active" : d.system === "OFF" ? "Locked" : "");
+  setText("s-door", d.door == null ? "–" : (d.door === "OPEN" ? "Open" : "Closed"));
+  setText("s-rssi", d.rssi == null ? "–" : d.rssi + " dBm");
+  setText("s-rssi-sub", rssiWord(d.rssi));
+  setText("s-uptime", fmtUptime(d.uptime_s));
+  setText("s-seen", d.seconds_ago == null ? "" : "Heartbeat " + fmtAgo(d.seconds_ago));
+
+  if (s.last_event) {
+    setText("s-last", EVENT_NAMES[s.last_event.type] || s.last_event.type);
+    setText("s-last-sub", fmtDateTime(s.last_event.time));
+  }
+  setText("updated", "Updated " + fmtTime(s.server_time));
+}
+
+/* ---------- Bar chart (plain SVG, one series) ---------- */
+const SVG_NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) {
+  const n = document.createElementNS(SVG_NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function niceMax(v) {
+  if (v <= 4) return 4;
+  const step = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * step >= v) return m * step;
+  return 10 * step;
+}
+
+function barChart(wrapId, items, opts) {
+  const wrap = $(wrapId);
+  wrap.innerHTML = "";
+  const total = items.reduce((a, b) => a + b.value, 0);
+  if (total === 0) {
+    const e = document.createElement("div");
+    e.className = "empty"; e.textContent = opts.emptyText;
+    wrap.appendChild(e); return;
+  }
+
+  const W = Math.max(280, wrap.clientWidth), H = 200;
+  const padL = 30, padR = 6, padT = 10, padB = 26;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const max = niceMax(Math.max(...items.map(i => i.value)));
+  const y = v => padT + plotH - (v / max) * plotH;
+
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": opts.ariaLabel }, wrap);
+  const css = getComputedStyle(document.documentElement);
+
+  // gridlines + y ticks
+  for (const t of [0, max / 2, max]) {
+    el("line", { x1: padL, x2: W - padR, y1: y(t), y2: y(t),
+                 stroke: t === 0 ? css.getPropertyValue("--axis") : css.getPropertyValue("--grid"), "stroke-width": 1 }, svg);
+    const lbl = el("text", { x: padL - 6, y: y(t) + 4, "text-anchor": "end", "font-size": 11,
+                             fill: css.getPropertyValue("--ink-2") }, svg);
+    lbl.textContent = Number.isInteger(t) ? t : t.toFixed(1);
+  }
+
+  const step = plotW / items.length;
+  const gap = Math.max(2, step * 0.25);
+  const bw = step - gap;
+  const tip = document.createElement("div");
+  tip.className = "tooltip"; wrap.appendChild(tip);
+
+  items.forEach((it, i) => {
+    const x = padL + i * step + gap / 2;
+    const y0 = y(0), yt = y(it.value), h = y0 - yt;
+    if (h > 0) {
+      const r = Math.min(4, bw / 2, h);
+      const d = `M${x},${y0} L${x},${yt + r} Q${x},${yt} ${x + r},${yt} L${x + bw - r},${yt} Q${x + bw},${yt} ${x + bw},${yt + r} L${x + bw},${y0} Z`;
+      el("path", { d, fill: css.getPropertyValue("--series-1"), class: "bar" }, svg);
+    }
+    if (i % opts.labelEvery === 0) {
+      const t = el("text", { x: x + bw / 2, y: H - 8, "text-anchor": "middle", "font-size": 11,
+                             fill: css.getPropertyValue("--ink-2") }, svg);
+      t.textContent = it.short;
+    }
+    // hit target bigger than the bar
+    const hit = el("rect", { x: padL + i * step, y: padT, width: step, height: plotH, fill: "transparent",
+                             tabindex: 0, "aria-label": `${it.label}: ${it.value}` }, svg);
+    const show = () => {
+      tip.innerHTML = "";
+      const strong = document.createElement("strong"); strong.textContent = it.value + " " + opts.unit;
+      const lbl = document.createElement("span"); lbl.textContent = it.label;
+      tip.append(strong, lbl);
+      tip.style.display = "block";
+      const left = Math.min(Math.max(0, x + bw / 2 - tip.offsetWidth / 2), W - tip.offsetWidth);
+      tip.style.left = left + "px";
+      tip.style.top = Math.max(0, yt - tip.offsetHeight - 8) + "px";
+    };
+    const hide = () => { tip.style.display = "none"; };
+    hit.addEventListener("pointerenter", show);
+    hit.addEventListener("pointerleave", hide);
+    hit.addEventListener("focus", show);
+    hit.addEventListener("blur", hide);
+  });
+}
+
+function dataTable(targetId, headers, rows) {
+  const wrap = $(targetId);
+  wrap.innerHTML = "";
+  const table = document.createElement("table");
+  const thead = table.createTHead().insertRow();
+  headers.forEach((h, i) => {
+    const th = document.createElement("th"); th.textContent = h;
+    if (i > 0) th.className = "num"; thead.appendChild(th);
+  });
+  const body = table.createTBody();
+  rows.forEach(r => {
+    const tr = body.insertRow();
+    r.forEach((c, i) => { const td = tr.insertCell(); td.textContent = c; if (i > 0) td.className = "num"; });
+  });
+  wrap.appendChild(table);
+}
+
+/* ---------- Stats ---------- */
+let lastStats = null;
+function renderCharts() {
+  if (!lastStats) return;
+  const s = lastStats;
+  const dayItems = s.openings_per_day.map(d => ({ value: d.count, label: d.label, short: d.label.split(" ")[0] }));
+  barChart("chart-day", dayItems, { unit: "openings", labelEvery: 1, emptyText: "No door openings in the last 7 days yet",
+                                    ariaLabel: "Door openings per day for the last 7 days" });
+  dataTable("table-day", ["Day", "Openings"], s.openings_per_day.map(d => [d.label, d.count]));
+
+  const hourItems = s.openings_per_hour.map(h => ({
+    value: h.count, label: String(h.hour).padStart(2, "0") + ":00 – " + String(h.hour).padStart(2, "0") + ":59",
+    short: String(h.hour).padStart(2, "0"),
+  }));
+  barChart("chart-hour", hourItems, { unit: "openings", labelEvery: 3, emptyText: "No door openings in the last 7 days yet",
+                                      ariaLabel: "Door openings by hour of day over the last 7 days" });
+  dataTable("table-hour", ["Hour", "Openings"], s.openings_per_hour.filter(h => h.count > 0)
+    .map(h => [String(h.hour).padStart(2, "0") + ":00", h.count]));
+}
+
+async function loadStats() {
+  const s = await getJSON("/api/stats?days=7");
+  lastStats = s;
+  setText("t-open", s.today.door_open);
+  setText("t-denied", s.today.tag_denied);
+  $("t-denied").style.color = s.today.tag_denied > 0 ? "var(--critical)" : "";
+  setText("t-toggles", s.today.toggles);
+  setText("t-total", s.today.total);
+  renderCharts();
+
+  const list = $("denied-list");
+  list.innerHTML = "";
+  if (s.denied_recent.length === 0) {
+    const li = document.createElement("li");
+    li.textContent = "✅ None";
+    list.appendChild(li);
+  } else {
+    s.denied_recent.forEach(d => {
+      const li = document.createElement("li");
+      const a = document.createElement("span"); a.className = "badge-denied"; a.textContent = "⚠ " + (d.uid || "unknown UID");
+      const b = document.createElement("span"); b.className = "muted"; b.textContent = fmtDateTime(d.time);
+      li.append(a, b); list.appendChild(li);
+    });
+  }
+}
+
+/* ---------- Event log ---------- */
+async function loadLog() {
+  const type = $("log-filter").value;
+  const rows = await getJSON("/api/events?limit=50" + (type ? "&type=" + encodeURIComponent(type) : ""));
+  const body = $("log-body");
+  body.innerHTML = "";
+  if (rows.length === 0) {
+    const tr = body.insertRow(); const td = tr.insertCell();
+    td.colSpan = 3; td.className = "muted"; td.textContent = "No events yet";
+    return;
+  }
+  rows.forEach(e => {
+    const tr = body.insertRow();
+    tr.insertCell().textContent = fmtDateTime(e.time);
+    const name = tr.insertCell();
+    name.textContent = (e.type === "tag_denied" ? "⚠ " : "") + (EVENT_NAMES[e.type] || e.type);
+    if (e.type === "tag_denied") name.className = "badge-denied";
+    const details = [];
+    if (e.uid) details.push("UID " + e.uid);
+    if (e.distance_cm != null) details.push(e.distance_cm.toFixed(1) + " cm");
+    tr.insertCell().textContent = details.join(" · ");
+  });
+}
+
+/* ---------- Refresh loop ---------- */
+async function refresh(fn) {
+  try { await fn(); $("banner").style.display = "none"; }
+  catch (e) { $("banner").style.display = "block"; console.error(e); }
+}
+$("log-filter").addEventListener("change", () => refresh(loadLog));
+window.addEventListener("resize", () => { clearTimeout(window._rz); window._rz = setTimeout(renderCharts, 150); });
+
+refresh(loadStatus); refresh(loadStats); refresh(loadLog);
+setInterval(() => refresh(loadStatus), 3000);
+setInterval(() => { refresh(loadStats); refresh(loadLog); }, 15000);
+</script>
+</body>
+</html>

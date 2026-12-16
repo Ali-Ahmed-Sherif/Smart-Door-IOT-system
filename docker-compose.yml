@@ -1,0 +1,48 @@
+# Smart home stack: MongoDB + FastAPI backend + Telegram bot
+# Start:  docker compose up -d --build
+# Logs:   docker compose logs -f
+# Stop:   docker compose down          (data is kept in the mongo-data volume)
+
+services:
+  mongo:
+    image: mongo:8
+    container_name: smarthome-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"          # lets MongoDB Compass on your laptop connect to localhost:27017
+    volumes:
+      - mongo-data:/data/db    # keeps your events when containers are recreated
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build: .
+    container_name: smarthome-server
+    restart: unless-stopped
+    command: uvicorn server:app --host 0.0.0.0 --port 8000
+    env_file: .env
+    environment:
+      MONGO_URI: mongodb://mongo:27017   # inside Docker, MongoDB is reached by its service name
+    ports:
+      - "8000:8000"            # the ESP32 sends to http://<laptop-ip>:8000/events
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  bot:
+    build: .
+    container_name: smarthome-bot
+    restart: unless-stopped
+    command: python bot.py
+    env_file: .env
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+volumes:
+  mongo-data:

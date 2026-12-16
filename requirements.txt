@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+pymongo
+python-dotenv
+httpx
+python-telegram-bot
+tzdata
+groq
