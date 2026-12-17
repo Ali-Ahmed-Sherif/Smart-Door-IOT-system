@@ -14,3 +14,6 @@ venv/
 Thumbs.db
 # ESP32 private settings (Wi-Fi password, API key, MQTT password)
 esp32/**/secrets.h
+
+# Raw screenshots (the ones used are copied into report/img)
+images/
