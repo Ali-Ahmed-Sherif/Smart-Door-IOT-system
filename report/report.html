@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Smart Door Access Control System – Project Report</title>
+<style>
+  @page {
+    size: A4;
+    margin: 14mm 16mm 15mm 16mm;
+    @bottom-center { content: counter(page) " / " counter(pages); font: 9pt "Segoe UI", Arial, sans-serif; color: #8a8f98; }
+  }
+  @page :first { @bottom-center { content: none; } }
+
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.38; color: #1f2937; margin: 0; }
+  .page { break-after: page; }
+  .page:last-child { break-after: auto; }
+
+  h1 { font-size: 17pt; color: #17365d; margin: 0 0 3mm; padding-bottom: 1.5mm; border-bottom: 2px solid #17365d; }
+  h2 { font-size: 12pt; color: #17365d; margin: 3.5mm 0 1.2mm; }
+  p { margin: 0 0 2mm; text-align: justify; }
+  ul, ol { margin: 0 0 2mm; padding-left: 6mm; }
+  li { margin-bottom: .7mm; }
+  b, strong { color: #111827; }
+  code { font-family: Consolas, monospace; font-size: 9.3pt; background: #f1f3f6; padding: 0 1mm; border-radius: 1mm; }
+
+  table { width: 100%; border-collapse: collapse; margin: 1mm 0 3mm; font-size: 9.2pt; }
+  th { background: #17365d; color: #fff; text-align: left; padding: 1.3mm 2mm; font-weight: 600; }
+  td { padding: 1.1mm 2mm; border-bottom: 1px solid #d9dee6; vertical-align: top; }
+  tr:nth-child(even) td { background: #f5f7fa; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  tr.total td { background: #e4eaf2; font-weight: 700; color: #17365d; border-bottom: 2px solid #17365d; }
+
+  figure { margin: 2mm 0 3mm; text-align: center; break-inside: avoid; }
+  figure img { max-width: 100%; border: 1px solid #d9dee6; border-radius: 1.5mm; }
+  figure img.noborder { border: none; }
+  figcaption { font-size: 9pt; color: #5b6472; margin-top: 1.2mm; font-style: italic; }
+
+  .note { background: #f1f5fb; border-left: 3px solid #17365d; padding: 2mm 3mm; font-size: 9.8pt; margin: 2mm 0 3mm; }
+  .challenge { border: 1px solid #d9dee6; border-radius: 2mm; padding: 2mm 3.5mm; margin-bottom: 2.5mm; break-inside: avoid; }
+  .challenge h3 { margin: 0 0 1.2mm; font-size: 11pt; color: #17365d; }
+  .challenge p { margin: 0 0 1.2mm; }
+  .label { display: inline-block; min-width: 17mm; font-weight: 700; color: #17365d; }
+
+  .two-col { display: flex; gap: 6mm; align-items: flex-start; }
+  .two-col > .left { flex: 0 0 78mm; }
+  .two-col > .right { flex: 1; }
+
+  /* Title page */
+  .cover { text-align: center; padding-top: 4mm; }
+  .cover .uni { font-size: 13pt; font-weight: 600; color: #17365d; letter-spacing: .3px; }
+  .cover .course { font-size: 10.5pt; color: #5b6472; margin-top: 1mm; }
+  .cover .title { font-size: 25pt; font-weight: 700; color: #17365d; margin: 9mm 0 2mm; line-height: 1.15; }
+  .cover .subtitle { font-size: 11.5pt; color: #374151; margin: 0 auto 7mm; max-width: 150mm; }
+  .cover img { width: 122mm; border-radius: 2mm; border: 1px solid #d9dee6; }
+  .cover .team { width: 120mm; margin: 8mm auto 0; font-size: 10.5pt; }
+  .cover .team th, .cover .team td { text-align: left; }
+  .cover .team .num { text-align: right; }
+  .cover .date { margin-top: 6mm; color: #5b6472; font-size: 10.5pt; }
+
+  ol.refs { padding-left: 8mm; font-size: 9.8pt; }
+  ol.refs li { margin-bottom: 2.2mm; }
+  ol.refs .url { color: #1d4f91; word-break: break-all; }
+</style>
+</head>
+<body>
+
+<!-- ============================== PAGE 1: TITLE ============================== -->
+<section class="page cover">
+  <div class="uni">Alexandria National University</div>
+  <div class="course">Internet of Things (IoT) · Final Project · Semester 7</div>
+  <div class="title">Smart Door Access Control System</div>
+  <div class="subtitle">An ESP32 IoT door with RFID authorization, contactless opening, a live web dashboard,
+    Telegram alerts and an AI assistant</div>
+  <img src="img/hardware.jpeg" alt="The smart door prototype">
+  <table class="team">
+    <tr><th>Team member</th><th class="num">Student ID</th></tr>
+    <tr><td>Ali Ahmed Sherif</td><td class="num">2305266</td></tr>
+    <tr><td>Yousef Midhat Wasfy</td><td class="num">2305314</td></tr>
+    <tr><td>Abdelqader Ismail</td><td class="num">2305156</td></tr>
+    <tr><td>Tarek Saed</td><td class="num">2305530</td></tr>
+  </table>
+  <div class="date">December 2026</div>
+</section>
+
+<!-- ============================== PAGE 2: INTRODUCTION ============================== -->
+<section class="page">
+  <h1>1. Introduction</h1>
+
+  <h2>1.1 Project overview</h2>
+  <p>Conventional door locks rely on physical keys that can be lost or copied. They keep no record of who entered
+    or when, and the owner cannot see what is happening at the door while away. This project builds a working
+    prototype of a smart door that addresses these problems using low-cost IoT hardware and open-source software.</p>
+  <p>An <b>ESP32</b> microcontroller controls a model door. A registered <b>RFID tag</b> arms or disarms the system.
+    While the system is armed, an <b>ultrasonic sensor</b> opens the door without contact when a hand comes within
+    10&nbsp;cm, and a <b>servo motor</b> closes it again two seconds after the person moves away. A <b>16×2 LCD</b>
+    shows the system state, the door state, the measured distance and the Wi-Fi status.</p>
+  <p>Every action is reported over Wi-Fi to a backend that runs on a laptop in Docker containers. There it is stored
+    in a <b>MongoDB</b> database, displayed on a live <b>web dashboard</b>, pushed to the owner's phone through
+    <b>Telegram</b>, and made searchable through an <b>AI chat assistant</b>.</p>
+
+  <h2>1.2 Main features</h2>
+  <ul>
+    <li><b>RFID authorization:</b> only registered tag UIDs can lock or unlock the system. Unknown tags are refused and reported immediately.</li>
+    <li><b>Contactless opening:</b> the door opens as soon as a hand is detected and closes 2&nbsp;s after it is removed.</li>
+    <li><b>Live dashboard:</b> device online status, Wi-Fi signal, today's counters, charts of openings per day and per hour,
+      the full event log, and password-protected <b>Lock / Unlock</b> buttons for remote control.</li>
+    <li><b>Telegram alerts</b> for unknown tags, system ON/OFF (with the source: tag or dashboard) and ESP32 restarts.</li>
+    <li><b>AI assistant:</b> the owner can ask questions in plain language, such as "How many times did the door open today?",
+      and receives answers drawn from the stored data.</li>
+    <li><b>Offline tolerance:</b> the door keeps working without Wi-Fi. Events are queued on the ESP32 and sent once the connection returns.</li>
+  </ul>
+
+  <h2>1.3 Applications</h2>
+  <ul>
+    <li><b>Homes and apartments:</b> keyless entry with a history of every opening and instant alerts on the owner's phone.</li>
+    <li><b>Offices, laboratories and restricted rooms</b> (server rooms, storage): access limited to registered cards, with an audit trail.</li>
+    <li><b>Hotels and dormitories:</b> card-based entry where cards can be added or revoked in software.</li>
+    <li><b>Clinics and clean areas:</b> touchless opening reduces contact with shared surfaces.</li>
+    <li><b>Accessibility:</b> hands-free opening helps elderly and disabled users.</li>
+  </ul>
+
+  <h2>1.4 Importance</h2>
+  <ul>
+    <li><b>Security:</b> access depends on a registered tag rather than a copyable key, and failed attempts are reported in real time.</li>
+    <li><b>Accountability:</b> every event is time-stamped and stored, so the owner can review exactly what happened and when.</li>
+    <li><b>Remote awareness and control:</b> the owner can check the door's state and lock or unlock it from anywhere on the network.</li>
+    <li><b>Low cost and extensible:</b> the hardware costs 750&nbsp;EGP, and the same backend can serve more doors and sensors.</li>
+  </ul>
+</section>
+
+<!-- ============================== PAGE 3: COMPONENTS ============================== -->
+<section class="page">
+  <h1>2. Components and Schematic</h1>
+
+  <h2>2.1 Hardware components</h2>
+  <table>
+    <tr><th style="width:24%">Component</th><th style="width:31%">Role in the project</th><th style="width:15%">Supply</th><th>Connection to the ESP32</th></tr>
+    <tr><td><b>ESP32 DevKit</b><br>30-pin, CP2102, USB-C</td><td>Main controller: runs the door logic and the Wi-Fi communication</td><td>5&nbsp;V USB<br>(3.3&nbsp;V logic)</td><td>—</td></tr>
+    <tr><td><b>RFID RC522</b> module + tag</td><td>Reads the tag UID to lock or unlock the system</td><td>3.3&nbsp;V</td><td>SPI: SS&nbsp;5, SCK&nbsp;18, MOSI&nbsp;23, MISO&nbsp;19, RST&nbsp;4</td></tr>
+    <tr><td><b>HC-SR04</b> ultrasonic sensor</td><td>Detects a hand within 10&nbsp;cm to open the door</td><td>5&nbsp;V</td><td>TRIG&nbsp;26, ECHO&nbsp;34 through a 1&nbsp;kΩ / 2&nbsp;kΩ divider</td></tr>
+    <tr><td><b>SG90</b> servo motor</td><td>Moves the door: 0° closed, 90° open</td><td>5&nbsp;V adapter</td><td>PWM signal on GPIO&nbsp;13</td></tr>
+    <tr><td><b>16×2 LCD</b> with I2C backpack</td><td>Shows system, door, distance and Wi-Fi state</td><td>5&nbsp;V</td><td>I2C: SDA&nbsp;21, SCL&nbsp;22</td></tr>
+    <tr><td><b>5&nbsp;V adapter</b></td><td>Separate power supply for the servo</td><td>—</td><td>Ground shared with the ESP32</td></tr>
+    <tr><td><b>Breadboard</b> and jumper wires</td><td>Connections, 5&nbsp;V and GND rails</td><td>—</td><td>—</td></tr>
+  </table>
+
+  <h2>2.2 Software and technologies</h2>
+  <table>
+    <tr><th style="width:15%">Layer</th><th style="width:40%">Technology</th><th>Purpose</th></tr>
+    <tr><td><b>Firmware</b></td><td>Arduino C++ on the ESP32, FreeRTOS tasks and queues, HTTPClient</td><td>Door logic on core&nbsp;1, networking on core&nbsp;0</td></tr>
+    <tr><td><b>Libraries</b></td><td>RFID_MFRC522v2, ESP32Servo, LiquidCrystal_I2C</td><td>Drive the RC522, the servo and the LCD</td></tr>
+    <tr><td><b>Backend</b></td><td>Python 3.12, FastAPI, Uvicorn, Pydantic</td><td>REST API for the ESP32 and the dashboard, with input validation</td></tr>
+    <tr><td><b>Database</b></td><td>MongoDB 8, PyMongo</td><td><code>events</code> collection (history) and <code>device</code> document (live state and pending command)</td></tr>
+    <tr><td><b>Deployment</b></td><td>Docker, Docker Compose</td><td>Three containers: <code>mongo</code>, <code>server</code>, <code>bot</code></td></tr>
+    <tr><td><b>Dashboard</b></td><td>HTML, JavaScript, SVG charts</td><td>Live status, charts, event log, Lock / Unlock</td></tr>
+    <tr><td><b>Messaging</b></td><td>Telegram Bot API, python-telegram-bot</td><td>Push alerts and commands (<code>/status</code>, <code>/last</code>, <code>/today</code>, <code>/denied</code>)</td></tr>
+    <tr><td><b>AI</b></td><td>Groq LLM API with tool calling (gpt-oss-120b, Llama 3.3 70B as fallback)</td><td>Answers natural-language questions about the door's history and state</td></tr>
+  </table>
+
+  <div class="note"><b>Security:</b> the ESP32 must send a secret API key (<code>X-API-Key</code> header) with every request.
+    The dashboard requires a username and password. The Telegram bot answers only the owner's chat ID.
+    Wi-Fi credentials and keys are kept in files excluded from version control (<code>.env</code>, <code>secrets.h</code>).</div>
+</section>
+
+<!-- ============================== PAGE 4: SCHEMATIC ============================== -->
+<section class="page">
+  <h2 style="margin-top:0">2.3 Schematic</h2>
+  <p>Figure&nbsp;1 shows the wiring of all components to the ESP32. The pin numbers match the firmware
+    (<code>smart_door_v3.ino</code>).</p>
+  <figure>
+    <img class="noborder" src="img/wiring.svg" style="width:100%" alt="Wiring schematic">
+    <figcaption>Figure 1. Wiring schematic of the smart door</figcaption>
+  </figure>
+  <h2>Wiring notes</h2>
+  <ul>
+    <li><b>RC522:</b> powered from the 3.3&nbsp;V pin only. The module is not designed for 5&nbsp;V.</li>
+    <li><b>HC-SR04 echo:</b> the sensor outputs a 5&nbsp;V pulse, but ESP32 inputs accept at most 3.3&nbsp;V.
+      The 1&nbsp;kΩ / 2&nbsp;kΩ divider reduces it to 5&nbsp;V × 2/3 ≈ 3.3&nbsp;V before it reaches GPIO&nbsp;34.</li>
+    <li><b>Servo:</b> powered by its own 5&nbsp;V adapter. The adapter's ground is joined to the ESP32 ground
+      so that the PWM signal on GPIO&nbsp;13 has a common reference.</li>
+    <li><b>LCD and HC-SR04:</b> powered from the 5&nbsp;V rail (ESP32 VIN). The LCD uses the default I2C pins,
+      and the firmware detects its I2C address (0x27 or 0x3F) automatically at startup.</li>
+  </ul>
+</section>
+
+<!-- ============================== PAGE 5: ARCHITECTURE ============================== -->
+<section class="page">
+  <h1>3. System Design and Results</h1>
+  <h2>3.1 System architecture</h2>
+  <p>The system has three parts: the <b>device</b> (ESP32 at the door), the <b>backend</b> (three Docker containers on a laptop
+    on the same network) and the <b>user interfaces</b> (web browser and Telegram). The ESP32 never talks to the database directly:
+    all data passes through the FastAPI server, which validates it and checks the API key.</p>
+  <figure>
+    <img class="noborder" src="img/architecture.svg" style="width:100%" alt="System architecture">
+    <figcaption>Figure 2. System architecture</figcaption>
+  </figure>
+  <table>
+    <tr><th style="width:27%">Interface</th><th style="width:22%">Direction</th><th>Purpose</th></tr>
+    <tr><td><code>POST /events</code></td><td>ESP32 → server, once per event</td><td>Saves the event (door_open, door_close, system_on, system_off, tag_denied, boot, wifi_reconnect). The server adds the timestamp, because the ESP32 has no real-time clock.</td></tr>
+    <tr><td><code>POST /sync</code></td><td>ESP32 → server, every 2&nbsp;s</td><td>Reports the live state (system, door, Wi-Fi signal, uptime). The reply carries any pending Lock / Unlock command.</td></tr>
+    <tr><td><code>GET /api/status</code>, <code>/api/stats</code>, <code>/api/events</code></td><td>Browser → server</td><td>Dashboard polling: status every 3&nbsp;s, charts and log every 15&nbsp;s.</td></tr>
+    <tr><td><code>POST /api/system</code></td><td>Browser → server</td><td>Queues a Lock / Unlock command. It is rejected if the ESP32 is offline and expires after 30&nbsp;s.</td></tr>
+    <tr><td>Telegram Bot API</td><td>Server → phone</td><td>Push alerts for tag_denied, system_on, system_off and boot.</td></tr>
+  </table>
+</section>
+
+<!-- ============================== PAGE 6: FIRMWARE + COMMUNICATION ============================== -->
+<section class="page">
+  <h2 style="margin-top:0">3.2 Firmware design</h2>
+  <p>The ESP32 has two processor cores, and the firmware gives each one a separate job so that network delays can never slow down the door:</p>
+  <figure>
+    <img class="noborder" src="img/esp32_cores.png" style="width:128mm" alt="ESP32 dual-core design">
+    <figcaption>Figure 3. Firmware structure: door logic and networking on separate cores, connected by queues</figcaption>
+  </figure>
+  <ul>
+    <li><b>Core 1, <code>loop()</code>:</b> reads the RFID reader, measures the distance, moves the servo and updates the LCD.
+      All timing uses <code>millis()</code> instead of <code>delay()</code>, so the loop never pauses.</li>
+    <li><b>Core 0, <code>netTask</code>:</b> keeps Wi-Fi connected (retrying every 5&nbsp;s) and performs all HTTP requests.</li>
+    <li><b><code>eventQueue</code></b> holds up to 20 events while Wi-Fi or the server is unavailable. A failed send is retried
+      every 2&nbsp;s, so events are not lost during short outages.</li>
+    <li><b><code>cmdQueue</code></b> carries dashboard commands back to core&nbsp;1, where they are applied by the same
+      <code>setSystemState()</code> function that the RFID tag uses.</li>
+  </ul>
+
+  <h2>3.3 ESP32–server communication</h2>
+  <figure>
+    <img class="noborder" src="img/esp32_server_sequence.png" style="width:98mm" alt="ESP32 to server sequence">
+    <figcaption>Figure 4. The two requests the ESP32 sends: one per event, and a sync every 2 s</figcaption>
+  </figure>
+  <p>The dashboard cannot open a connection to the ESP32, so remote commands use a "mailbox": the dashboard stores a pending
+    command in the database, and the server returns it in its reply to the ESP32's next <code>/sync</code>. The server reads and
+    clears the mailbox in a single atomic database operation, so each command is delivered exactly once, at most about
+    2&nbsp;s after the click.</p>
+</section>
+
+<!-- ============================== PAGE 7: RESULTS (dashboard + DB) ============================== -->
+<section class="page">
+  <h2 style="margin-top:0">3.4 Results</h2>
+  <p>The complete system was assembled and tested end to end: tag scans, contactless opening and closing,
+    Wi-Fi loss and recovery, remote Lock / Unlock, Telegram alerts and AI questions.</p>
+  <figure>
+    <img src="img/dashboard.png" style="width:100%" alt="Web dashboard">
+    <figcaption>Figure 5. Web dashboard: ESP32 online, system ON, Wi-Fi signal and uptime, remote control, today's counters and opening charts</figcaption>
+  </figure>
+  <figure>
+    <img src="img/compass.png" style="width:100%" alt="MongoDB Compass">
+    <figcaption>Figure 6. Stored events in MongoDB Compass. Each document has its own fields, such as the tag UID for
+      system_on or the distance for door_open, plus the server timestamp.</figcaption>
+  </figure>
+</section>
+
+<!-- ============================== PAGE 8: RESULTS (Telegram + RFID) ============================== -->
+<section class="page">
+  <div class="two-col">
+    <div class="left">
+      <figure style="margin-top:0">
+        <img src="img/telegram.png" style="width:100%" alt="Telegram bot">
+        <figcaption>Figure 7. Telegram bot: push alerts and AI answers to questions about the door</figcaption>
+      </figure>
+    </div>
+    <div class="right">
+      <h2 style="margin-top:0">AI assistant</h2>
+      <p>Any Telegram message that is not a command goes to the AI assistant. The language model cannot read the database
+        itself: it chooses one of five read-only tools, the bot runs that tool against MongoDB, and the result is sent back
+        to the model. This repeats until the model can answer, up to five rounds.</p>
+      <table>
+        <tr><th>Tool</th><th>Example question</th></tr>
+        <tr><td><code>last_event</code></td><td>When was the door last opened?</td></tr>
+        <tr><td><code>count_events</code></td><td>How many times did it open today?</td></tr>
+        <tr><td><code>get_events</code></td><td>What happened after 8 pm?</td></tr>
+        <tr><td><code>summarize_period</code></td><td>What happened yesterday?</td></tr>
+        <tr><td><code>get_current_status</code></td><td>Is the system locked right now?</td></tr>
+      </table>
+      <p>The model converts relative times such as "yesterday before 9 pm" into exact time ranges, and it replies
+        in the language the user writes in.</p>
+    </div>
+  </div>
+
+  <h2>RFID access test</h2>
+  <figure>
+    <img src="img/serial_rfid.png" style="width:85mm" alt="Serial monitor RFID test">
+    <figcaption>Figure 8. Serial Monitor: the registered tag is accepted</figcaption>
+  </figure>
+  <p>Only the registered tag (UID <code>2A 7F 28 03</code>) can switch the system ON or OFF. Any other card is refused:
+    the LCD shows "Access denied", a <code>tag_denied</code> event is stored with the card's UID, and the owner receives
+    a Telegram alert within seconds.</p>
+</section>
+
+<!-- ============================== PAGE 9: BUDGET + CHALLENGES ============================== -->
+<section class="page">
+  <h1>4. Budget and Challenges</h1>
+  <h2>4.1 Budget</h2>
+  <table>
+    <tr><th style="width:9%">No.</th><th>Component</th><th class="num" style="width:22%">Price (EGP)</th></tr>
+    <tr><td>1</td><td>ESP32 Development Board (30-pin, CP2102, Type-C)</td><td class="num">325</td></tr>
+    <tr><td>2</td><td>Breadboard</td><td class="num">35</td></tr>
+    <tr><td>3</td><td>LCD</td><td class="num">110</td></tr>
+    <tr><td>4</td><td>Ultrasonic Sensor</td><td class="num">40</td></tr>
+    <tr><td>5</td><td>RFID Module</td><td class="num">75</td></tr>
+    <tr><td>6</td><td>Jumper Wires</td><td class="num">30</td></tr>
+    <tr><td>7</td><td>Adapter</td><td class="num">60</td></tr>
+    <tr><td>8</td><td>Servo Motor SG90</td><td class="num">75</td></tr>
+    <tr class="total"><td></td><td>Total</td><td class="num">750</td></tr>
+  </table>
+  <p>No software licences were purchased: the firmware, backend, database and dashboard are built with free and
+    open-source tools, and everything runs on the team's own laptop.</p>
+
+  <h2>4.2 Challenges and solutions</h2>
+  <div class="challenge">
+    <h3>1. Servo power</h3>
+    <p><span class="label">Problem</span> The SG90 draws current peaks of several hundred milliamps when it moves. This is more than
+      the ESP32 board can reliably supply, which can cause voltage drops, ESP32 resets and jittery servo movement.</p>
+    <p><span class="label">Solution</span> The servo is powered from a separate 5&nbsp;V adapter. The adapter's ground is connected
+      to the ESP32 ground (common ground), so the PWM control signal still has a shared reference.</p>
+  </div>
+  <div class="challenge">
+    <h3>2. Repeated tag scans and door flapping</h3>
+    <p><span class="label">Problem</span> A tag held over the reader is read many times per second, which toggled the system ON and
+      OFF repeatedly. Distance readings also fluctuate around the 10&nbsp;cm threshold, which made the door open and close rapidly.</p>
+    <p><span class="label">Solution</span> A 2&nbsp;s cooldown ignores repeat scans of a tag. The door opens instantly but closes
+      only after no hand has been detected for 2&nbsp;s. Both timers use <code>millis()</code>, so the main loop never blocks.</p>
+  </div>
+  <div class="challenge">
+    <h3>3. Safety and reliability of the AI assistant</h3>
+    <p><span class="label">Problem</span> A language model can invent answers or follow off-topic or malicious instructions.
+      In addition, individual models on Groq may be removed, rate-limited or temporarily unavailable.</p>
+    <p><span class="label">Solution</span> The model reaches data only through five <b>read-only tools</b>; none of them can
+      control the door. The system prompt limits it to door questions and forbids inventing data, tool use is capped at five
+      rounds, and the bot answers only the owner. A <b>fallback chain of models</b> (gpt-oss-120b → Llama 3.3 70B →
+      gpt-oss-20b → Llama 3.1 8B) switches to the next model automatically when one fails.</p>
+  </div>
+</section>
+
+<!-- ============================== PAGE 10: REFERENCES ============================== -->
+<section class="page">
+  <h1>5. References</h1>
+  <ol class="refs">
+    <li>Espressif Systems, <i>ESP32 Series Datasheet</i>.<br><span class="url">https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf</span></li>
+    <li>Espressif Systems, <i>Arduino core for the ESP32</i>.<br><span class="url">https://github.com/espressif/arduino-esp32</span></li>
+    <li>Espressif Systems, <i>ESP-IDF Programming Guide: FreeRTOS</i>.<br><span class="url">https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/freertos.html</span></li>
+    <li><i>HC-SR04 Ultrasonic Ranging Module</i>, datasheet (SparkFun).<br><span class="url">https://cdn.sparkfun.com/datasheets/Sensors/Proximity/HCSR04.pdf</span></li>
+    <li>Texas Instruments, <i>PCF8574 Remote 8-Bit I/O Expander for I2C Bus</i>, datasheet.<br><span class="url">https://www.ti.com/lit/ds/symlink/pcf8574.pdf</span></li>
+    <li>OSSLibraries, <i>Arduino_MFRC522v2</i>, RFID RC522 library.<br><span class="url">https://github.com/OSSLibraries/Arduino_MFRC522v2</span></li>
+    <li><i>ESP32Servo</i>, servo library for the ESP32.<br><span class="url">https://github.com/madhephaestus/ESP32Servo</span></li>
+    <li><i>LiquidCrystal_I2C</i>, I2C LCD library.<br><span class="url">https://github.com/johnrickman/LiquidCrystal_I2C</span></li>
+    <li><i>FastAPI documentation</i>.<br><span class="url">https://fastapi.tiangolo.com/</span></li>
+    <li>MongoDB, Inc., <i>MongoDB Manual</i>.<br><span class="url">https://www.mongodb.com/docs/manual/</span></li>
+    <li><i>PyMongo documentation</i>.<br><span class="url">https://pymongo.readthedocs.io/en/stable/</span></li>
+    <li>Docker, Inc., <i>Docker Compose documentation</i>.<br><span class="url">https://docs.docker.com/compose/</span></li>
+    <li>Telegram, <i>Telegram Bot API</i>.<br><span class="url">https://core.telegram.org/bots/api</span></li>
+    <li><i>python-telegram-bot documentation</i>.<br><span class="url">https://docs.python-telegram-bot.org/en/stable/</span></li>
+    <li>Groq, <i>Tool use (function calling) documentation</i>.<br><span class="url">https://console.groq.com/docs/tool-use</span></li>
+  </ol>
+</section>
+
+</body>
+</html>
