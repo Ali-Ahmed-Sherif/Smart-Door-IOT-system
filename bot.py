@@ -6,7 +6,9 @@ Commands: /start /status /last /today /denied /reset
 Any other text message goes to the AI assistant (assistant.py).
 """
 import asyncio
+import html
 import os
+import re
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -14,7 +16,8 @@ from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 from pymongo import DESCENDING, MongoClient
 from telegram import Update
-from telegram.constants import ChatAction
+from telegram.constants import ChatAction, ParseMode
+from telegram.error import BadRequest
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
 import assistant
@@ -27,6 +30,13 @@ LOCAL_TZ = ZoneInfo(os.getenv("TIMEZONE", "Africa/Cairo"))
 
 db = MongoClient(os.getenv("MONGO_URI", "mongodb://localhost:27017"))[os.getenv("MONGO_DB", "smarthome")]
 events = db["events"]
+
+
+def to_telegram_html(text: str) -> str:
+    """The LLM writes Markdown (**bold**). Telegram shows it raw, so convert it to Telegram's HTML."""
+    text = html.escape(text, quote=False)
+    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text, flags=re.S)
+    return re.sub(r"`([^`\n]+)`", r"<code>\1</code>", text)
 
 
 def is_me(update: Update) -> bool:
@@ -135,7 +145,10 @@ async def chat(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         answer = "Sorry, the assistant is unavailable right now. Try again in a moment."
     history[chat_id].append({"role": "user", "content": question})
     history[chat_id].append({"role": "assistant", "content": answer})
-    await update.message.reply_text(answer)
+    try:
+        await update.message.reply_text(to_telegram_html(answer), parse_mode=ParseMode.HTML)
+    except BadRequest:                     # formatting rejected by Telegram: send it as plain text
+        await update.message.reply_text(answer)
 
 
 def main():
