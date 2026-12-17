@@ -12,3 +12,5 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
+# ESP32 private settings (Wi-Fi password, API key, MQTT password)
+esp32/**/secrets.h
