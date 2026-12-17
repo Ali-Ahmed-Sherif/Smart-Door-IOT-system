@@ -20,7 +20,11 @@ LOCAL_TZ = ZoneInfo(os.getenv("TIMEZONE", "Africa/Cairo"))
 DASHBOARD_USER = os.getenv("DASHBOARD_USER", "admin")
 DASHBOARD_PASSWORD = os.getenv("DASHBOARD_PASSWORD", "")   # empty = no login (not recommended)
 
-ONLINE_TIMEOUT_S = 90   # ESP32 counts as offline if no heartbeat for this long
+ONLINE_TIMEOUT_S = 90    # dashboard shows "online" if the ESP32 was heard from within this time
+
+# Web control (polling): the ESP32 calls POST /sync every ~2 s and picks up a pending command.
+COMMAND_EXPIRY_S = 30    # a command not picked up within 30 s is dropped (no surprise unlock later)
+CONTROL_ONLINE_S = 10    # buttons are enabled only if the ESP32 synced within the last 10 s
 
 client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=3000)
 db = client[MONGO_DB]

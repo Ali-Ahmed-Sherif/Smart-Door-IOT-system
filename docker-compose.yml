@@ -1,6 +1,6 @@
 # Smart home stack: MongoDB + FastAPI backend + Telegram bot
 # Start:  docker compose up -d --build
-# Logs:   docker compose logs -f
+# Logs:   docker compose logs -f server bot
 # Stop:   docker compose down          (data is kept in the mongo-data volume)
 
 services:
@@ -27,7 +27,7 @@ services:
     environment:
       MONGO_URI: mongodb://mongo:27017   # inside Docker, MongoDB is reached by its service name
     ports:
-      - "8000:8000"            # the ESP32 sends to http://<laptop-ip>:8000/events
+      - "8000:8000"            # the ESP32 talks to http://<laptop-ip>:8000
     depends_on:
       mongo:
         condition: service_healthy

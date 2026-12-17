@@ -86,6 +86,19 @@
   .denied-list { list-style: none; margin: 0; padding: 0; font-size: 13px; }
   .denied-list li { padding: 6px 0; border-bottom: 1px solid var(--grid); display: flex; justify-content: space-between; gap: 8px; }
   .scroll { overflow-x: auto; }
+  .control { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+  .control-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    font: inherit; font-size: 14px; font-weight: 600; padding: 9px 16px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--axis); background: var(--surface); color: var(--ink); min-width: 150px;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--ink-2); }
+  .btn.primary { background: var(--series-1); border-color: var(--series-1); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: var(--series-1-hover); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .control-msg { font-size: 13px; color: var(--ink-2); min-height: 20px; margin-top: 4px; }
+  .control-msg.err { color: var(--critical); }
+  .control-msg.ok { color: var(--good-text); }
 </style>
 </head>
 <body>
@@ -107,6 +120,19 @@
     <div class="card"><div class="tile-label">Wi-Fi signal</div><div class="tile-value" id="s-rssi">–</div><div class="tile-sub" id="s-rssi-sub">&nbsp;</div></div>
     <div class="card"><div class="tile-label">ESP32 uptime</div><div class="tile-value" id="s-uptime">–</div><div class="tile-sub" id="s-seen">&nbsp;</div></div>
     <div class="card"><div class="tile-label">Last event</div><div class="tile-value" id="s-last" style="font-size:18px">–</div><div class="tile-sub" id="s-last-sub">&nbsp;</div></div>
+  </div>
+
+  <!-- Control -->
+  <div class="card control">
+    <div>
+      <h2 style="margin:0 0 2px">System control</h2>
+      <div class="muted" id="ctl-link">Checking connection…</div>
+      <div class="control-msg" id="ctl-msg" role="status" aria-live="polite"></div>
+    </div>
+    <div class="control-actions">
+      <button class="btn primary" id="btn-on" disabled>🔓 Unlock system</button>
+      <button class="btn" id="btn-off" disabled>🔒 Lock system</button>
+    </div>
   </div>
 
   <!-- Today -->
@@ -223,7 +249,53 @@ async function loadStatus() {
     setText("s-last-sub", fmtDateTime(s.last_event.time));
   }
   setText("updated", "Updated " + fmtTime(s.server_time));
+  updateControl(s);
 }
+
+/* ---------- System control (ESP32 picks commands up via /sync every ~2 s) ---------- */
+let sending = false;
+function updateControl(s) {
+  const d = s.device;
+  const canSend = d.control_online && !sending;
+  $("btn-on").disabled = !canSend || d.system === "ON";
+  $("btn-off").disabled = !canSend || d.system === "OFF";
+  if (!d.control_online) setText("ctl-link", "⚠ ESP32 not checking in (offline, or running an older sketch). Buttons disabled");
+  else                   setText("ctl-link", "ESP32 connected. The door still opens only when someone is in front of the sensor");
+}
+
+async function sendSystem(state) {
+  const msg = $("ctl-msg");
+  sending = true; $("btn-on").disabled = true; $("btn-off").disabled = true;
+  msg.className = "control-msg"; msg.textContent = "Sending…";
+  try {
+    const res = await fetch("/api/system", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.detail || ("HTTP " + res.status));
+    msg.className = "control-msg ok";
+    msg.textContent = "✓ Queued. Waiting for the ESP32 to pick it up…";
+    const want = state === "on" ? "ON" : "OFF";
+    for (let i = 0; i < 8; i++) {                       // check quickly for ~8 s
+      await new Promise(r => setTimeout(r, 1000));
+      const st = await getJSON("/api/status");
+      if (st.device.system === want) {
+        msg.textContent = want === "ON" ? "✓ System unlocked from the dashboard" : "✓ System locked from the dashboard";
+        break;
+      }
+      if (i === 7) { msg.className = "control-msg err"; msg.textContent = "No confirmation from the ESP32 yet. Check its Serial Monitor"; }
+    }
+  } catch (e) {
+    msg.className = "control-msg err"; msg.textContent = "✗ " + e.message;
+  } finally {
+    sending = false;
+    refresh(loadStatus); refresh(loadLog);
+  }
+}
+$("btn-on").addEventListener("click", () => sendSystem("on"));
+$("btn-off").addEventListener("click", () => sendSystem("off"));
 
 /* ---------- Bar chart (plain SVG, one series) ---------- */
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -391,6 +463,8 @@ async function loadLog() {
     const details = [];
     if (e.uid) details.push("UID " + e.uid);
     if (e.distance_cm != null) details.push(e.distance_cm.toFixed(1) + " cm");
+    if (e.source === "web") details.push("from dashboard");
+    if (e.source === "tag") details.push("by tag");
     tr.insertCell().textContent = details.join(" · ");
   });
 }

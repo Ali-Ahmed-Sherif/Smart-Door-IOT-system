@@ -16,7 +16,8 @@ from pydantic import BaseModel
 from pymongo import DESCENDING
 
 import dashboard
-from db import API_KEY, DASHBOARD_PASSWORD, MONGO_DB, TELEGRAM_CHAT_ID, TELEGRAM_TOKEN, client, device, events
+from db import (API_KEY, COMMAND_EXPIRY_S, DASHBOARD_PASSWORD, MONGO_DB, TELEGRAM_CHAT_ID, TELEGRAM_TOKEN,
+                client, device, events, utc)
 
 # Event types the ESP32 is allowed to send
 EventType = Literal[
@@ -28,10 +29,11 @@ EventType = Literal[
 # Which events also send you a Telegram alert
 ALERT_MESSAGES = {
     "tag_denied": "⚠️ Unknown tag tried to unlock the door! UID: {uid}",
-    "system_on":  "🔓 System turned ON (sensor active)",
-    "system_off": "🔒 System turned OFF (locked)",
+    "system_on":  "🔓 System turned ON{by} (sensor active)",
+    "system_off": "🔒 System turned OFF{by} (locked)",
     "boot":       "🔌 ESP32 restarted",
 }
+SOURCE_TEXT = {"web": " from the dashboard", "tag": " with the RFID tag"}
 
 app = FastAPI(title="Smart Home Backend")
 app.include_router(dashboard.router)
@@ -44,6 +46,7 @@ class EventIn(BaseModel):
     door: Optional[Literal["OPEN", "CLOSED"]] = None
     uid: Optional[str] = None
     distance_cm: Optional[float] = None
+    source: Optional[Literal["tag", "web", "sensor"]] = None   # who caused the event
 
 
 class HeartbeatIn(BaseModel):
@@ -104,14 +107,15 @@ def add_event(ev: EventIn, background: BackgroundTasks, x_api_key: Optional[str]
 
     # Send the Telegram alert AFTER replying, so the ESP32 isn't kept waiting
     if ev.type in ALERT_MESSAGES:
-        background.add_task(send_telegram, ALERT_MESSAGES[ev.type].format(uid=ev.uid or "unknown"))
+        text = ALERT_MESSAGES[ev.type].format(uid=ev.uid or "unknown", by=SOURCE_TEXT.get(ev.source, ""))
+        background.add_task(send_telegram, text)
 
     return {"ok": True, "id": str(result.inserted_id)}
 
 
 @app.post("/heartbeat")
 def heartbeat(hb: HeartbeatIn, x_api_key: Optional[str] = Header(None)):
-    """Live state from the ESP32 every ~15 s. Overwrites one document, so it uses no extra storage."""
+    """Live state from older sketches (v2) every ~15 s. v3 uses /sync instead."""
     check_key(x_api_key)
     device.update_one(
         {"_id": "esp32"},
@@ -119,6 +123,34 @@ def heartbeat(hb: HeartbeatIn, x_api_key: Optional[str] = Header(None)):
         upsert=True,
     )
     return {"ok": True}
+
+
+@app.post("/sync")
+def sync(hb: HeartbeatIn, x_api_key: Optional[str] = Header(None)):
+    """
+    Called by the ESP32 every ~2 s: it reports its live state, and the reply carries
+    any command waiting for it (set by the dashboard). This replaces the 15 s heartbeat.
+
+    The command is taken out of the "mailbox" in the same atomic step, so it is
+    delivered exactly once. Commands older than COMMAND_EXPIRY_S are dropped.
+    """
+    check_key(x_api_key)
+    now = datetime.now(timezone.utc)
+    before = device.find_one_and_update(          # returns the document as it was BEFORE this update
+        {"_id": "esp32"},
+        {"$set": {**hb.model_dump(), "last_seen": now, "last_sync": now},
+         "$unset": {"pending_command": ""}},
+        upsert=True,
+    )
+    cmd = (before or {}).get("pending_command")
+    if not cmd:
+        return {"command": None}
+    age = (now - utc(cmd["created"])).total_seconds()
+    if age > COMMAND_EXPIRY_S:
+        print(f"[sync] dropped expired command {cmd['command']} ({age:.0f} s old)")
+        return {"command": None}
+    print(f"[sync] delivered {cmd['command']} (id {cmd['id']})")
+    return {"command": cmd["command"], "id": cmd["id"]}
 
 
 @app.get("/events")

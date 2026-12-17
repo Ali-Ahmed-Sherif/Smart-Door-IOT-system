@@ -5,14 +5,18 @@ All routes here are protected by the dashboard login (DASHBOARD_USER / DASHBOARD
 import secrets
 from collections import Counter
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
+import uuid
+
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from pydantic import BaseModel
 from pymongo import DESCENDING
 
-from db import DASHBOARD_PASSWORD, DASHBOARD_USER, LOCAL_TZ, ONLINE_TIMEOUT_S, device, events, local, utc
+from db import (COMMAND_EXPIRY_S, CONTROL_ONLINE_S, DASHBOARD_PASSWORD, DASHBOARD_USER, LOCAL_TZ,
+                ONLINE_TIMEOUT_S, device, events, local, utc)
 
 security = HTTPBasic(auto_error=False)
 
@@ -40,6 +44,7 @@ def event_out(e: dict) -> dict:
         "system": e.get("system"),
         "door": e.get("door"),
         "distance_cm": e.get("distance_cm"),
+        "source": e.get("source"),
     }
 
 
@@ -54,14 +59,22 @@ def status():
     hb = device.find_one({"_id": "esp32"})
     last_ev = events.find_one(sort=[("time", DESCENDING)])
 
-    if hb:
+    if hb and hb.get("last_seen"):
         age = (now - utc(hb["last_seen"])).total_seconds()
+        system, door = hb.get("system"), hb.get("door")
+        # An event newer than the last heartbeat is fresher info (e.g. unlocked from the web a second ago)
+        sys_ev = events.find_one({"type": {"$in": ["system_on", "system_off"]}}, sort=[("time", DESCENDING)])
+        if sys_ev and utc(sys_ev["time"]) > utc(hb["last_seen"]):
+            system = "ON" if sys_ev["type"] == "system_on" else "OFF"
+        door_ev = events.find_one({"type": {"$in": ["door_open", "door_close"]}}, sort=[("time", DESCENDING)])
+        if door_ev and utc(door_ev["time"]) > utc(hb["last_seen"]):
+            door = "OPEN" if door_ev["type"] == "door_open" else "CLOSED"
         dev = {
             "online": age < ONLINE_TIMEOUT_S,
             "last_seen": local(hb["last_seen"]).isoformat(),
             "seconds_ago": int(age),
-            "system": hb.get("system"),
-            "door": hb.get("door"),
+            "system": system,
+            "door": door,
             "rssi": hb.get("rssi"),
             "uptime_s": hb.get("uptime_s"),
         }
@@ -69,8 +82,40 @@ def status():
         dev = {"online": False, "last_seen": None, "seconds_ago": None,
                "system": None, "door": None, "rssi": None, "uptime_s": None}
 
+    dev["control_online"] = control_online(hb, now)          # ESP32 is polling for commands right now
+    pending = (hb or {}).get("pending_command")
+    dev["command_pending"] = bool(pending and (now - utc(pending["created"])).total_seconds() <= COMMAND_EXPIRY_S)
     return {"device": dev, "last_event": event_out(last_ev) if last_ev else None,
             "server_time": local(now).isoformat()}
+
+
+def control_online(hb, now) -> bool:
+    """True if the ESP32 called /sync recently (only the v3 sketch does; v2 can't take commands)."""
+    return bool(hb and hb.get("last_sync") and (now - utc(hb["last_sync"])).total_seconds() < CONTROL_ONLINE_S)
+
+
+class SystemCommand(BaseModel):
+    state: Literal["on", "off"]
+
+
+@router.post("/api/system")
+def set_system(cmd: SystemCommand):
+    """
+    Dashboard button: put a system ON/OFF command in the ESP32's "mailbox" (a field in the
+    device document). The ESP32 picks it up on its next /sync, within ~2 s.
+    A newer click replaces an older one that hasn't been picked up yet.
+    """
+    now = datetime.now(timezone.utc)
+    if not control_online(device.find_one({"_id": "esp32"}), now):
+        raise HTTPException(status_code=409, detail="ESP32 is offline, command not sent")
+    cmd_id = uuid.uuid4().hex[:12]
+    device.update_one(
+        {"_id": "esp32"},
+        {"$set": {"pending_command": {"id": cmd_id, "command": "system_on" if cmd.state == "on" else "system_off",
+                                      "source": "web", "created": now}}},
+    )
+    return {"ok": True, "command_id": cmd_id,
+            "message": f"Queued. The ESP32 picks it up within 2 seconds."}
 
 
 @router.get("/api/stats")
