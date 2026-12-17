@@ -17,3 +17,6 @@ esp32/**/secrets.h
 
 # Raw screenshots (the ones used are copied into report/img)
 images/
+
+# Local AI assistant notes
+CLAUDE.md
